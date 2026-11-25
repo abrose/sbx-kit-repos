@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2329  # step runs the functions below indirectly
+# Usage: sbx-repos <name=url[,name=url...]>
+# Clones the repos named in TASK_REPOS into the current directory (the hub clone). Always exits 0.
+set -uo pipefail
+
+map=${1:-}
+ws=$PWD
+state=$HOME/.sbx-repos
+status=$state/status
+log=$state/log
+failures=()
+seen=,
+err=
+
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+note() { printf '%s %s\n' "$(now)" "$*" >>"$log"; }
+
+fail() { # repo step message
+  failures+=("$1: $2: $3")
+  note "$1 $2 failed: $3"
+}
+
+# step <repo> <step> <cmd>...: run a step, log its output, record a failure.
+step() {
+  local repo=$1 name=$2
+  shift 2
+  err=
+  note "$repo $name"
+  "$@" >>"$log" 2>&1 || { fail "$repo" "$name" "${err:-failed, see the log}"; return 1; }
+}
+
+lookup() { # name: print its url
+  local e
+  local -a entries
+  IFS=, read -ra entries <<<"$map"
+  for e in "${entries[@]+"${entries[@]}"}"; do
+    [[ $e == *=* && ${e%%=*} == "$1" ]] && { printf '%s\n' "${e#*=}"; return 0; }
+  done
+  return 1
+}
+
+add_exclude() { # file line
+  mkdir -p "$(dirname "$1")"
+  grep -qxF -- "$2" "$1" 2>/dev/null || printf '%s\n' "$2" >>"$1"
+}
+
+escape() { printf '%s' "$1" | sed 's/[][\*?]/\\&/g'; }
+
+checkout_branch() { # clone
+  local b=${TASK_BRANCH:-} base=${TASK_BASE:-} c=$1
+  [ -n "$b" ] || { err="TASK_BRANCH is empty"; return 1; }
+  if git -C "$c" show-ref --verify --quiet "refs/remotes/origin/$b"; then
+    git -C "$c" switch --quiet --track -c "$b" "origin/$b"
+  elif [ -z "$base" ]; then
+    git -C "$c" switch --quiet --no-track -c "$b" origin/HEAD
+  elif git -C "$c" show-ref --verify --quiet "refs/remotes/origin/$base"; then
+    git -C "$c" switch --quiet --no-track -c "$b" "origin/$base"
+  elif git -C "$c" rev-parse --verify --quiet "${base}^{commit}" >/dev/null; then
+    git -C "$c" switch --quiet --no-track -c "$b" "$base"
+  else
+    err="base $base not found"
+    return 1
+  fi
+}
+
+copy_files() { # repo
+  local src=$ws/files/$1 clone=$ws/$1 p
+  local -a paths=()
+  [ -d "$src" ] || return 0
+  while IFS= read -r -d '' p; do
+    p=${p#./}
+    case $p in .git | .git/*) err=".git is not allowed in files/$1"; return 1 ;; esac
+    if git -C "$clone" --literal-pathspecs ls-files --error-unmatch -- "$p" >/dev/null 2>&1; then
+      err="$p is tracked in $1"
+      return 1
+    fi
+    paths+=("$p")
+  done < <(cd "$src" && find . \( -type f -o -type l \) -print0)
+  cp -R "$src"/. "$clone"/ || return 1
+  for p in "${paths[@]+"${paths[@]}"}"; do
+    add_exclude "$clone/.git/info/exclude" "/$(escape "$p")"
+  done
+}
+
+run_setup() { # repo
+  local script=$ws/setup/$1.sh clone=$ws/$1
+  [ -f "$script" ] || return 0
+  (cd "$clone" && SBX_REPO=$1 SBX_REPO_DIR=$clone TASK=${TASK:-} TASK_BRANCH=${TASK_BRANCH:-} \
+    bash "$script" </dev/null) || { err="exit $?"; return 1; }
+}
+
+clone_into_place() { # repo url
+  local tmp=$ws/.sbx-repos-tmp-$1
+  rm -rf "$tmp"
+  step "$1" clone git clone --quiet -- "$2" "$tmp" &&
+    step "$1" branch checkout_branch "$tmp" &&
+    step "$1" clone mv "$tmp" "$ws/$1" && return 0
+  rm -rf "$tmp"
+  return 1
+}
+
+process() { # repo
+  local repo=$1 url clone=$ws/$1
+  if [[ ! $repo =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ || $repo == *.git ]]; then
+    fail "$repo" name "invalid repo name"
+    return
+  fi
+  url=$(lookup "$repo") || { fail "$repo" name "not in the repo map"; return; }
+  if [ -n "$(git -C "$ws" --literal-pathspecs ls-files -- "$repo")" ]; then
+    fail "$repo" path "$repo is a path of the hub"
+    return
+  fi
+  if [ -e "$clone" ] && [ ! -e "$clone/.git" ]; then
+    fail "$repo" path "$repo exists and is not a git clone"
+    return
+  fi
+  if [ -e "$clone/.git" ]; then
+    [ -e "$clone/.git/sbx-repos-done" ] && return
+  else
+    clone_into_place "$repo" "$url" || return
+  fi
+  add_exclude "$ws/.git/info/exclude" "/$repo/"
+  add_exclude "$ws/.git/info/exclude" "/.sbx-repos-tmp-*/"
+  step "$repo" files copy_files "$repo" &&
+    step "$repo" setup run_setup "$repo" &&
+    touch "$clone/.git/sbx-repos-done"
+}
+
+mkdir -p "$state"
+printf 'running\n' >"$status"
+
+IFS=, read -ra names <<<"${TASK_REPOS:-}"
+for repo in "${names[@]+"${names[@]}"}"; do
+  [ -n "$repo" ] || continue
+  [[ $seen == *",$repo,"* ]] && continue
+  seen+="$repo,"
+  process "$repo"
+done
+
+if [ ${#failures[@]} -eq 0 ]; then
+  printf 'ok\n' >"$status.tmp"
+else
+  { printf 'failed\n'; printf '%s\n' "${failures[@]}"; } >"$status.tmp"
+fi
+mv -f "$status.tmp" "$status"
+exit 0
