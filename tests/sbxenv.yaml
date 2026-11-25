@@ -1,0 +1,27 @@
+schemaVersion: "1"
+agent: sbx-kit-claude
+args:
+  task: {default: check}
+  branch: {default: sbx/check}
+  base: {default: ""}
+  repos: {default: ""}                  # the check passes it with --env-arg
+kits:
+  - docker.io/docker/sbx-kit-claude:latest
+  - source: git+https://github.com/abrose/sbx-kit-github.git#ref=ccd65013401fa13a1a8d2a6d605e7157831a00d6
+    args:
+      owner: docker                      # a public owner: the check needs no token
+  - source: ..
+    args:
+      map: "sbx-kits-contrib=https://github.com/docker/sbx-kits-contrib.git,code-of-conduct=https://github.com/docker/code-of-conduct.git,ghost=https://github.com/docker/sbx-no-such-repo-0.git"
+sandboxOptions:
+  template: sbx-stack-base:0             # the base image, loaded by build.sh in sbx-stack-base
+  pullPolicy: never
+  skills: "off"
+workspace:
+  path: ./hub
+  clone: true
+env:
+  TASK: ${{ env.args.task }}
+  TASK_BRANCH: ${{ env.args.branch }}
+  TASK_BASE: ${{ env.args.base }}
+  TASK_REPOS: ${{ env.args.repos }}

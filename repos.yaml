@@ -1,0 +1,35 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+displayName: Repos
+description: Clones the repos of a task from their origin into a hub workspace in the VM, and reports the result in a status file. Of use when a task spans several repos
+kind: mixin
+version: "0.1.0"
+
+args:
+  map:
+    default: ""
+    pattern: '^$|^[A-Za-z0-9][A-Za-z0-9._-]*=[A-Za-z0-9@:/._~%+-]+(,[A-Za-z0-9][A-Za-z0-9._-]*=[A-Za-z0-9@:/._~%+-]+)*$'
+    description: 'The origin URL of each repo, as name=url pairs with commas between them (for example sample-node=https://github.com/quillmart/sample-node.git). The env value TASK_REPOS names the repos of one task. A URL holds no credential'
+
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: /usr/local/bin/sbx-repos '${{ kit.args.map }}'
+          user: agent
+          description: Clones the repos in TASK_REPOS into the workspace, copies the hub files, runs the setup steps and writes ~/.sbx-repos/status. Always exits 0
+
+  - type: com.docker.sandbox/agent-context@2
+    config:
+      content: |
+        # Repos of this task
+
+        - The workspace is a hub. Each repo of the task is a git clone in `<workspace>/<repo>`. Work in the clones.
+        - Read `~/.sbx-repos/status` first. Its first line is `running`, `ok` or `failed`. A `failed` file has one
+          line `<repo>: <step>: <message>` for each failure. Report each such line to the owner. The log is
+          `~/.sbx-repos/log`. A repo that failed to clone is missing: do not create it by hand.
+        - Each clone is on the task branch. Push it with `git push -u origin <branch>`. No upstream is set before that.
+        - The hub files at the workspace root (`files/`, `setup/`, `CLAUDE.md`) are shared context for every task.
+          They are not a place for task work. Do not change them.
+        - Files that the hub copied into a clone (for example `.env`) are listed in that clone's `.git/info/exclude`.
+          Do not commit them.
