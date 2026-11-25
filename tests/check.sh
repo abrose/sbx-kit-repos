@@ -18,6 +18,12 @@ branch=sbx/check
 log=$(mktemp)
 fails=0
 
+# has_github_secret <scope>: sbx has a github service secret in the scope ("(global)" or a sandbox name)
+has_github_secret() {
+  sbx secret ls 2>/dev/null | awk -v scope="$1" '$1 == scope && $2 == "service" && $3 == "github" { found = 1 }
+    END { exit !found }'
+}
+
 remove_all() {
   local n
   for n in "$good" "$bad"; do
@@ -97,6 +103,12 @@ assertions() {
   check "$good" "the hub root has no change$s" '[ -z "$(git status --porcelain)" ]'
 }
 
+if has_github_secret "(global)"; then
+  echo "A global github secret is stored in sbx. The check binds no token and must not run with one."
+  echo "Remove the global secret, or do not run this check."
+  exit 1
+fi
+
 mac "the kit is valid" sbx kit validate "$repo"
 
 make_hub
@@ -107,11 +119,14 @@ assertions ""
 # A commit made before the stop must survive it: the start skips an existing clone.
 check "$good" "a commit in $a" "git -C $a -c user.name=check -c user.email=check@example.invalid \
   commit -q --allow-empty -m work && git -C $a rev-parse HEAD >/tmp/head-before"
+# The hook replaces the status file with mv at the end of each run, so a new inode proves that it ran at the start.
+check "$good" "the inode of the status file is saved" 'stat -c %i ~/.sbx-repos/status >/tmp/inode-before'
 sbx stop "$good" >>"$log" 2>&1
 sbx exec "$good" true >>"$log" 2>&1
 assertions " (after stop and start)"
 check "$good" "the commit before the stop is still HEAD" "[ \"\$(git -C $a rev-parse HEAD)\" = \"\$(cat /tmp/head-before)\" ]"
-check "$good" "the log has an entry of the start" '[ -s ~/.sbx-repos/log ]'
+check "$good" "the hook ran at the start: the status file is a new file" \
+  '[ "$(stat -c %i ~/.sbx-repos/status)" != "$(cat /tmp/inode-before)" ]'
 
 create "$bad" "$a,ghost"
 check "$bad" "the status is failed" '[ "$(head -n1 ~/.sbx-repos/status)" = failed ]'

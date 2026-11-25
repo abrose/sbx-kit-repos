@@ -28,7 +28,7 @@ capabilities:
         - Read `~/.sbx-repos/status` first. Its first line is `running`, `ok` or `failed`. A `failed` file has one
           line `<repo>: <step>: <message>` for each failure. Report each such line to the owner. The log is
           `~/.sbx-repos/log`. A repo that failed to clone is missing: do not create it by hand.
-        - Each clone is on the task branch. Push it with `git push -u origin <branch>`. No upstream is set before that.
+        - Each clone is on the task branch. Push it with `git push -u origin <branch>`. A new task branch has no upstream.
         - The hub files at the workspace root (`files/`, `setup/`, `CLAUDE.md`) are shared context for every task.
           They are not a place for task work. Do not change them.
         - Files that the hub copied into a clone (for example `.env`) are listed in that clone's `.git/info/exclude`.

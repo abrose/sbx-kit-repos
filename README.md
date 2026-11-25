@@ -55,7 +55,7 @@ It runs as `agent`, in the workspace, at the create and at each start. For each 
 1. If `<workspace>/<repo>` is a finished clone, it does nothing. The work of the agent stays as it is.
 2. It clones the URL from `map` into `<workspace>/<repo>`.
 3. If `TASK_BRANCH` exists on origin, it checks that branch out. If not, it creates the branch from `TASK_BASE`, or from
-   the default branch of origin. It sets no upstream. The agent pushes with `git push -u origin <branch>`.
+   the default branch of origin. A new task branch has no upstream. The agent pushes with `git push -u origin <branch>`.
 4. It copies `<workspace>/files/<repo>/` into the clone and adds each copied path to the clone's `.git/info/exclude`.
 5. It runs `<workspace>/setup/<repo>.sh` if it exists. Env: `SBX_REPO`, `SBX_REPO_DIR`, `TASK`, `TASK_BRANCH`.
 
@@ -88,7 +88,7 @@ The agent context of the kit tells the agent to read the file first and to repor
 ```
 
 Everything in the hub is readable in the VM, its history too. Put no secret in it. The hub should have no untracked
-file. A hub file at the root is shared context, not a place for task work.
+file, no ignored file and no stash. A hub file at the root is shared context, not a place for task work.
 
 ## Limits
 
@@ -97,6 +97,8 @@ file. A hub file at the root is shared context, not a place for task work.
 - GitLab comes later, with its own kit (`sbx-kit-gitlab`).
 - An existing clone is never fetched or changed. To start over, remove the sandbox.
 - A repo URL holds no credential. The forge kit and the sbx proxy supply the token.
+- The kit filters no URL scheme: the `map` pattern accepts `ext::` and `file://`. `sbx-task` (in sbx-utils) checks the
+  map before each create.
 
 ## Test
 
@@ -108,4 +110,4 @@ bash tests/check.sh
 
 The check makes a hub in `tests/hub`, creates `check-repos` with two public repos of `docker`, and creates
 `check-repos-bad` with a repo that does not exist. It asserts the clones, the branch, the copied files, the setup
-step and the status, also after a stop and a start. It binds no token. `KEEP=1` keeps the sandboxes and the hub.
+step and the status, also after a stop and a start. It binds no token and refuses to run when sbx holds a global github secret. `KEEP=1` keeps the sandboxes and the hub.
