@@ -166,6 +166,20 @@ alpha: files: README.md is tracked in alpha"
   assert_missing "$ws/alpha/.git/sbx-repos-done"
 }
 
+test_files_never_follow_symlinks() {
+  local seed=$tmp/seed-alpha
+  mkdir -p "$tmp/outside" "$ws/files/alpha/conf"
+  ln -s "$tmp/outside" "$seed/conf"
+  git -C "$seed" add conf
+  git -C "$seed" commit -q -m link
+  git -C "$seed" push -q "$origins/alpha.git" main
+  printf 'k: v\n' >"$ws/files/alpha/conf/x.yml"
+  run_hook
+  assert_status "failed
+alpha: files: conf is a symlink in alpha"
+  assert_missing "$tmp/outside/x.yml"
+}
+
 test_setup_env_and_cwd() {
   setup_script alpha 'printf "%s\n" "$PWD" "$SBX_REPO" "$SBX_REPO_DIR" "$TASK" "$TASK_BRANCH" >"$OUT"'
   run_hook

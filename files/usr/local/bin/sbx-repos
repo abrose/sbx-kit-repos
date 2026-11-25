@@ -66,7 +66,7 @@ checkout_branch() { # clone
 }
 
 copy_files() { # repo
-  local src=$ws/files/$1 clone=$ws/$1 p
+  local src=$ws/files/$1 clone=$ws/$1 p d
   local -a paths=()
   [ -d "$src" ] || return 0
   while IFS= read -r -d '' p; do
@@ -74,6 +74,15 @@ copy_files() { # repo
     case $p in .git | .git/*) err=".git is not allowed in files/$1"; return 1 ;; esac
     if git -C "$clone" --literal-pathspecs ls-files --error-unmatch -- "$p" >/dev/null 2>&1; then
       err="$p is tracked in $1"
+      return 1
+    fi
+    d=$p
+    while [[ $d == */* ]]; do
+      d=${d%/*}
+      [ -L "$clone/$d" ] && { err="$d is a symlink in $1"; return 1; }
+    done
+    if [ -L "$clone/$p" ] && [ ! -L "$src/$p" ]; then
+      err="$p is a symlink in $1"
       return 1
     fi
     paths+=("$p")
