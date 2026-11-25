@@ -127,6 +127,26 @@ alpha: branch: base nope not found"
   assert_missing "$ws/.sbx-repos-tmp-alpha"
 }
 
+test_task_branch_is_default_branch() {
+  TASK_BRANCH=main
+  run_hook
+  assert_eq main "$(git -C "$ws/alpha" branch --show-current)"
+  assert_eq origin "$(git -C "$ws/alpha" config branch.main.remote)"
+  assert_status ok
+}
+
+test_home_unset_exits_zero() {
+  (cd "$ws" && env -u HOME "$hook" "$map" 2>/dev/null) || fail "hook exited $?"
+}
+
+test_names_trimmed_and_status_safe() {
+  TASK_REPOS='alpha, alpha ,bad: name'
+  run_hook
+  assert_status "failed
+bad??name: name: invalid repo name"
+  assert_exists "$ws/alpha/.git"
+}
+
 test_existing_clone_untouched() {
   run_hook
   git -C "$ws/alpha" commit -q --allow-empty -m local

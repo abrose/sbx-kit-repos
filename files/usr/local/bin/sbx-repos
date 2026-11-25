@@ -6,7 +6,7 @@ set -uo pipefail
 
 map=${1:-}
 ws=$PWD
-state=$HOME/.sbx-repos
+state=${HOME:-/home/agent}/.sbx-repos
 status=$state/status
 log=$state/log
 failures=()
@@ -52,7 +52,11 @@ checkout_branch() { # clone
   local b=${TASK_BRANCH:-} base=${TASK_BASE:-} c=$1
   [ -n "$b" ] || { err="TASK_BRANCH is empty"; return 1; }
   if git -C "$c" show-ref --verify --quiet "refs/remotes/origin/$b"; then
-    git -C "$c" switch --quiet --track -c "$b" "origin/$b"
+    if git -C "$c" show-ref --verify --quiet "refs/heads/$b"; then
+      git -C "$c" switch --quiet "$b"
+    else
+      git -C "$c" switch --quiet --track -c "$b" "origin/$b"
+    fi
   elif [ -z "$base" ]; then
     git -C "$c" switch --quiet --no-track -c "$b" origin/HEAD
   elif git -C "$c" show-ref --verify --quiet "refs/remotes/origin/$base"; then
@@ -113,7 +117,7 @@ clone_into_place() { # repo url
 process() { # repo
   local repo=$1 url clone=$ws/$1
   if [[ ! $repo =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ || $repo == *.git ]]; then
-    fail "$repo" name "invalid repo name"
+    fail "${repo//[^A-Za-z0-9._-]/?}" name "invalid repo name"
     return
   fi
   url=$(lookup "$repo") || { fail "$repo" name "not in the repo map"; return; }
@@ -142,6 +146,8 @@ printf 'running\n' >"$status"
 
 IFS=, read -ra names <<<"${TASK_REPOS:-}"
 for repo in "${names[@]+"${names[@]}"}"; do
+  repo=${repo#"${repo%%[![:space:]]*}"}
+  repo=${repo%"${repo##*[![:space:]]}"}
   [ -n "$repo" ] || continue
   [[ $seen == *",$repo,"* ]] && continue
   seen+="$repo,"
