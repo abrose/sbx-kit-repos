@@ -57,7 +57,9 @@ It runs as `agent`, in the workspace, at the create and at each start. For each 
 3. If `TASK_BRANCH` exists on origin, it checks that branch out. If not, it creates the branch from `TASK_BASE`, or from
    the default branch of origin. A new task branch has no upstream. The agent pushes with `git push -u origin <branch>`.
 4. It copies `<workspace>/files/<repo>/` into the clone and adds each copied path to the clone's `.git/info/exclude`.
-5. It runs `<workspace>/setup/<repo>.sh` if it exists. Env: `SBX_REPO`, `SBX_REPO_DIR`, `TASK`, `TASK_BRANCH`.
+5. It runs `<workspace>/setup/<repo>.sh` if it exists. Env: `SBX_REPO`, `SBX_REPO_DIR`, `TASK`, `TASK_BRANCH`. A
+   setup step adds each path it creates to `"$SBX_REPO_DIR/.git/info/exclude"`, else the clone has an untracked file
+   and `sbx-task rm` reports `dirty tree`: `printf '/%s\n' <path> >>"$SBX_REPO_DIR/.git/info/exclude"`.
 
 A failed step is recorded and the command goes on with the next repo. A clone that failed halfway is removed, so the
 next start tries again. A name in `TASK_REPOS` with no entry in `map` is a failure.
@@ -92,8 +94,8 @@ file, no ignored file and no stash. A hub file at the root is shared context, no
 
 ## Limits
 
-- One owner for each GitHub kit: `sbx-kit-github` opens the paths of one owner. Repos of a second owner need another
-  forge kit entry, and a second GitHub owner is not possible.
+- One GitHub owner: `sbx-kit-github` opens the paths of one owner. All GitHub repos of the map must belong to the owner
+  of the one `sbx-kit-github` entry.
 - GitLab comes later, with its own kit (`sbx-kit-gitlab`).
 - An existing clone is never fetched or changed. To start over, remove the sandbox.
 - A repo URL holds no credential. The forge kit and the sbx proxy supply the token.
