@@ -12,11 +12,20 @@ args:
     description: 'The origin URL of each repo, as name=url pairs with commas between them (for example sample-node=https://github.com/quillmart/sample-node.git). The env value TASK_REPOS names the repos of one task. A URL holds no credential'
 
 capabilities:
+  # The clone hook of an SSH URL (for example GitLab) uses the forwarded SSH agent of the Mac. Optional: a map with
+  # HTTPS URLs only needs no agent.
+  - type: com.docker.sandbox/ssh-agent@1
+    optional: true
+    description: git clone over SSH from the startup command
+    config:
+      phase: runtime
+
   - type: com.docker.sandbox/lifecycle@1
     config:
       startup:
         - command: /usr/local/bin/sbx-repos '${{ kit.args.map }}'
           user: agent
+          env: [SSH_AUTH_SOCK]
           description: Clones the repos in TASK_REPOS into the workspace, copies the hub files, runs the setup steps and writes ~/.sbx-repos/status. Always exits 0
 
   - type: com.docker.sandbox/agent-context@2

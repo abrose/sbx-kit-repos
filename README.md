@@ -64,6 +64,23 @@ It runs as `agent`, in the workspace, at the create and at each start. For each 
 A failed step is recorded and the command goes on with the next repo. A clone that failed halfway is removed, so the
 next start tries again. A name in `TASK_REPOS` with no entry in `map` is a failure.
 
+## GitLab and SSH URLs
+
+A `map` entry can hold an SSH URL, for example `<repo>=git@gitlab.com:<group>/<repo>.git`. The kit asks for the
+`com.docker.sandbox/ssh-agent@1` capability (`optional: true`, `phase: runtime`) and passes `SSH_AUTH_SOCK` to the
+startup command. The clone then signs with the forwarded SSH agent of the Mac. No key enters the VM.
+
+An SSH URL needs two more things:
+
+1. A kit that pins the host keys and opens port 22 for the host. `sbx-kit-gitlab` does this for GitLab. Without it,
+   the clone fails and the status shows `<repo>: clone: ...`.
+2. The SSH agent settings of the sbx instance. See "The SSH agent" in the README of `sbx-kit-gitlab`
+   (`../sbx-kit-gitlab/README.md`).
+
+A project with HTTPS URLs only needs neither. The capability is optional: a start without an agent still works.
+
+`tests/sbxenv-ssh.yaml` is a working example. `<group>` and `<repo>` are placeholders.
+
 ## The status file
 
 The command always exits 0, so a failure never stops a start. The result is in the VM:
@@ -96,7 +113,7 @@ file, no ignored file and no stash. A hub file at the root is shared context, no
 
 - One GitHub owner: `sbx-kit-github` opens the paths of one owner. All GitHub repos of the map must belong to the owner
   of the one `sbx-kit-github` entry.
-- GitLab comes later, with its own kit (`sbx-kit-gitlab`).
+- GitLab works over SSH URLs only: see "GitLab and SSH URLs".
 - An existing clone is never fetched or changed. To start over, remove the sandbox.
 - A repo URL holds no credential. The forge kit and the sbx proxy supply the token.
 - The kit filters no URL scheme: the `map` pattern accepts `ext::` and `file://`. `sbx-task` (in sbx-utils) checks the
@@ -113,3 +130,13 @@ bash tests/check.sh
 The check makes a hub in `tests/hub`, creates `check-repos` with two public repos of `docker`, and creates
 `check-repos-bad` with a repo that does not exist. It asserts the clones, the branch, the copied files, the setup
 step and the status, also after a stop and a start. It binds no token and refuses to run when sbx holds a global github secret. `KEEP=1` keeps the sandboxes and the hub.
+
+The SSH check needs a GitLab project that the SSH agent of the instance can read:
+
+```bash
+bash tests/ssh.sh git@gitlab.com:<group>/<repo>.git
+```
+
+It creates `check-repos-ssh` with that project (`scratch`) and a project that does not exist (`ghost`). It asserts that
+`scratch` is cloned on the task branch, that the status is `failed` with a `ghost: clone: ...` line only, and the same
+after a stop and a start.
