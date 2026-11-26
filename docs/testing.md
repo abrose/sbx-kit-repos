@@ -45,8 +45,8 @@ It covers:
 
 ## tests/check.sh
 
-The end-to-end check in real sandboxes. It needs sbx and the base image: run `build.sh` in `sbx-stack-base` first.
-It needs no token. The repos are two public repos of the owner `docker`, and the kit `sbx-kit-github` is bound to that
+The end-to-end check in real sandboxes. It needs sbx and the base image: run `build.sh` in [sbx-stack-base](https://github.com/abrose/sbx-stack-base) first.
+It needs no token. The repos are two public repos of the owner `docker`, and the kit [sbx-kit-github](https://github.com/abrose/sbx-kit-github) is bound to that
 owner. The map and the kits are in `tests/sbxenv.yaml`.
 
 ```bash
@@ -85,8 +85,8 @@ It covers:
 
 The same kind of check for SSH URLs. It needs a GitLab project that the SSH agent of the sbx instance can read. The
 project can be private or public. The instance needs `ssh.agentForwardingEnabled` and an agent with one key. See the
-README of [sbx-kit-gitlab](https://github.com/abrose/sbx-kit-gitlab) for the setup. Run `build.sh` in `sbx-stack-base`
-first.
+README of [sbx-kit-gitlab](https://github.com/abrose/sbx-kit-gitlab#the-ssh-agent) for the setup. Run `build.sh` in
+`sbx-stack-base` first.
 
 ```bash
 bash tests/ssh.sh git@gitlab.com:<group>/<repo>.git
@@ -94,7 +94,7 @@ bash tests/ssh.sh git@gitlab.com:<group>/<repo>.git
 
 Pass the URL on the command line only. No file holds it. `KEEP=1` keeps the sandbox and the hub.
 
-The environment is `tests/sbxenv-ssh.yaml`. It uses the local `sbx-kit-gitlab` (`../../sbx-kit-gitlab`, a sibling
+Clone sbx-kit-gitlab next to this repo first. The environment is `tests/sbxenv-ssh.yaml`. It uses the local `sbx-kit-gitlab` (`../../sbx-kit-gitlab`, a sibling
 folder) with the published `gitlab.com` host keys, and this kit from `..`. The project of the check holds
 `sbx-kit-gitlab` too, so the check proves the SSH clone with that kit only.
 

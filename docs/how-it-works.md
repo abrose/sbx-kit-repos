@@ -10,7 +10,7 @@ This page describes the internals of `sbx-kit-repos`. For setup, see the [README
 | `repos.dockerfile` | Builds the layer that puts `files/` over `/usr` of the sandbox. It sets a fixed mode (`0755`), so the umask of the checkout stays out. |
 | `files/usr/local/bin/sbx-repos` | The startup command (a bash script). |
 
-The kit allows no host. The forge kit of each repo (for example `sbx-kit-github`) allows its own host.
+The kit allows no host. The forge kit of each repo (for example [sbx-kit-github](https://github.com/abrose/sbx-kit-github)) allows its own host.
 
 ## The startup command
 
@@ -26,7 +26,7 @@ its one argument and passes `SSH_AUTH_SOCK` through. For each name in `TASK_REPO
    `.git/info/exclude`.
 5. It runs `<workspace>/setup/<repo>.sh` if it exists. Env: `SBX_REPO`, `SBX_REPO_DIR`, `TASK`, `TASK_BRANCH`. A
    setup step adds each path it creates to `"$SBX_REPO_DIR/.git/info/exclude"`, else the clone has an untracked file
-   and `sbx-task rm` reports `dirty tree`: `printf '/%s\n' <path> >>"$SBX_REPO_DIR/.git/info/exclude"`.
+   and the tree is dirty (see [The hub](../README.md#the-hub)): `printf '/%s\n' <path> >>"$SBX_REPO_DIR/.git/info/exclude"`.
 
 A failed step is recorded and the command goes on with the next repo. A clone that failed halfway is removed, so the
 next start tries again. A name in `TASK_REPOS` with no entry in `map` is a failure.
@@ -53,8 +53,8 @@ next start tries again. A name in `TASK_REPOS` with no entry in `map` is a failu
 - **Excludes of the hub.** The command adds `/<repo>/` and `/.sbx-repos-tmp-*/` to the `.git/info/exclude` of the hub.
   So the clones never show as untracked in the hub.
 - **Files copy.** See "Security" for the checks. Each copied path goes into the clone's `.git/info/exclude`, with
-  `[`, `]`, `\` `*` and `?` escaped.
-- **Setup step.** It runs with `bash`, in the clone, with stdin closed. A non-zero exit gives `setup: exit <code>`.
+  `[`, `]`, `\`, `*` and `?` escaped.
+- **Setup step.** It runs with `bash`, in the clone, with stdin from `/dev/null`. A non-zero exit gives `setup: exit <code>`.
 - **Done marker.** After the files and the setup step pass, the command creates `.git/sbx-repos-done` in the clone.
   A clone with the marker is skipped at the next start. A clone with no marker (a failed copy or setup step) runs the
   files and setup steps again, but is not cloned again.
@@ -89,15 +89,7 @@ the agent these points:
 
 ## The hub layout
 
-```text
-<hub>/
-├── CLAUDE.md               # optional: project context for the agent
-├── files/<repo>/...        # optional: copied into each clone of <repo>. Placeholders only, never a secret
-└── setup/<repo>.sh         # optional: run in the VM after the copy (links, wiring)
-```
-
-Everything in the hub is readable in the VM, its history too. Put no secret in it. The hub should have no untracked
-file, no ignored file and no stash. A hub file at the root is shared context, not a place for task work.
+See [The hub](../README.md#the-hub) in the README.
 
 ## SSH agent
 
@@ -110,8 +102,8 @@ No key enters the VM. Without a host-key kit and an open port 22, the clone fail
 
 - **Credentials.** A URL in `map` holds no credential. The `map` pattern allows `A-Z a-z 0-9 @ : / . _ ~ % + -` in a
   URL, and refuses a space, a quote, `?`, `#` and `=`. The forge kit and the sbx proxy supply the token.
-- **URL schemes are not filtered.** The `map` pattern accepts `ext::` and `file://`. `sbx-task` (in sbx-utils)
-  checks the map before each create.
+- **URL schemes are not filtered.** The `map` pattern accepts `ext::` and `file://`. `sbx-task` (in
+  [sbx-utils](https://github.com/abrose/sbx-utils)) checks the map before each create.
 - **Names.** A strict pattern limits repo names. This keeps `..`, slashes and `.git` out of the paths the command
   builds. A name is also shown with unsafe characters replaced in the status.
 - **Hub paths.** A repo name that is a tracked path of the hub is refused. So a clone cannot replace hub content.

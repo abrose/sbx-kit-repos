@@ -17,10 +17,15 @@ spans more than one repo.
 
 1. Install `sbx` v0.54.0 or newer (the version the tests ran on), and have the repos of your project on a forge such as GitHub.
 2. Add the kit to the project file, with the `map` of your repos. See "Use".
-3. Add the forge kit for each forge. For GitHub, add `sbx-kit-github`. For GitLab, see "GitLab and SSH URLs".
+3. Add the forge kit for each forge. For GitHub, add [sbx-kit-github](https://github.com/abrose/sbx-kit-github). For GitLab, see "GitLab and SSH URLs".
 4. Make a small git repo as the hub (the workspace). Set `workspace.path` to it and `clone: true`.
-5. Set `TASK_REPOS` (the names of the repos of this task) and `TASK_BRANCH` (the task branch).
-6. Create the sandbox with `sbx env create`.
+5. Pass the names of the repos of this task as `repos`, and the task branch as `branch`.
+6. Create the sandbox. Use `--env-arg` for each value:
+
+   ```bash
+   sbx env create --name <sandbox> --env-arg repos=<repo>,<repo2> --env-arg branch=<branch> <project file>
+   ```
+
 7. Check the result in the sandbox:
 
    ```bash
@@ -32,6 +37,13 @@ spans more than one repo.
 ## Use
 
 ```yaml
+schemaVersion: "1"
+agent: sbx-kit-claude
+args:
+  task: {default: ""}
+  branch: {default: ""}
+  base: {default: ""}
+  repos: {default: ""}
 kits:
   - docker.io/docker/sbx-kit-claude:latest
   - source: git+https://github.com/abrose/sbx-kit-repos.git#ref=<sha>
@@ -87,7 +99,8 @@ Everything in the hub is readable in the VM, its history too. Put no secret in i
 file, no ignored file and no stash. A hub file at the root is shared context, not a place for task work.
 
 A setup step must add each path it creates to `"$SBX_REPO_DIR/.git/info/exclude"`. Else the clone has an untracked
-file and `sbx-task rm` reports `dirty tree`:
+file, and the tree is dirty. A tool such as `sbx-task` (in [sbx-utils](https://github.com/abrose/sbx-utils)) reports
+this as `dirty tree`:
 
 ```bash
 printf '/%s\n' <path> >>"$SBX_REPO_DIR/.git/info/exclude"
@@ -105,10 +118,12 @@ exists on origin, the clone checks it out and tracks it.
 A `map` entry can hold an SSH URL, for example `<repo>=git@gitlab.com:<group>/<repo>.git`. The clone signs with the
 forwarded SSH agent of your Mac. No key enters the VM. You need two more things:
 
-1. A kit that pins the host keys and opens port 22 for the host. `sbx-kit-gitlab` does this for GitLab. Add it to the
-   project file next to this kit. Without it, the clone fails and the status shows `<repo>: clone: ...`.
-2. The SSH agent settings of the sbx instance. See the sections "The SSH agent" and "The host keys" in the README of
-   [sbx-kit-gitlab](https://github.com/abrose/sbx-kit-gitlab).
+1. A kit that pins the host keys and opens port 22 for the host. [sbx-kit-gitlab](https://github.com/abrose/sbx-kit-gitlab)
+   does this for GitLab. Add it to the project file next to this kit. Without it, the clone fails and the status shows
+   `<repo>: clone: ...`.
+2. The SSH agent settings of the sbx instance. See
+   [The SSH agent](https://github.com/abrose/sbx-kit-gitlab#the-ssh-agent) and
+   [The host keys](https://github.com/abrose/sbx-kit-gitlab#the-host-keys) in the README of sbx-kit-gitlab.
 
 A project with HTTPS URLs only needs neither. A start without an agent still works.
 
