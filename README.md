@@ -15,7 +15,7 @@ spans more than one repo.
 
 ## Quick start
 
-1. Run `sbx` with schema 3 kit support, and have the repos of your project on a forge such as GitHub.
+1. Install `sbx` v0.54.0 or newer (the version the tests ran on), and have the repos of your project on a forge such as GitHub.
 2. Add the kit to the project file, with the `map` of your repos. See "Use".
 3. Add the forge kit for each forge. For GitHub, add `sbx-kit-github`. For GitLab, see "GitLab and SSH URLs".
 4. Make a small git repo as the hub (the workspace). Set `workspace.path` to it and `clone: true`.
