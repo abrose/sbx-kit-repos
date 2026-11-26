@@ -11,10 +11,10 @@ The kit allows no host. The forge kit of each repo (for example `sbx-kit-github`
 ```yaml
 kits:
   - docker.io/docker/sbx-kit-claude:latest
-  - source: git+https://github.com/abrose/sbx-kit-repos.git#ref=<sha>
+  - source: git+https://<kit host>/<kit owner>/sbx-kit-repos.git#ref=<sha>
     args:
       map: "<repo>=https://github.com/<owner>/<repo>.git,<repo2>=https://github.com/<owner>/<repo2>.git"
-  - source: git+https://github.com/abrose/sbx-kit-github.git#ref=<sha>
+  - source: git+https://<kit host>/<kit owner>/sbx-kit-github.git#ref=<sha>
     args: {owner: <owner>}
 workspace:
   path: <hub>
@@ -72,10 +72,10 @@ startup command. The clone then signs with the forwarded SSH agent of the Mac. N
 
 An SSH URL needs two more things:
 
-1. A kit that pins the host keys and opens port 22 for the host. `sbx-kit-gitlab` does this for GitLab. Without it,
-   the clone fails and the status shows `<repo>: clone: ...`.
-2. The SSH agent settings of the sbx instance. See "The SSH agent" in the README of `sbx-kit-gitlab`
-   (`../sbx-kit-gitlab/README.md`).
+1. A kit that pins the host keys and opens port 22 for the host. `sbx-kit-gitlab` does this for GitLab. Without such
+   a kit, the clone fails and the status shows `<repo>: clone: ...`.
+2. The SSH agent settings of the sbx instance. See the section "The SSH agent" in the README of the `sbx-kit-gitlab`
+   repo.
 
 A project with HTTPS URLs only needs neither. The capability is optional: a start without an agent still works.
 
@@ -129,7 +129,8 @@ bash tests/check.sh
 
 The check makes a hub in `tests/hub`, creates `check-repos` with two public repos of `docker`, and creates
 `check-repos-bad` with a repo that does not exist. It asserts the clones, the branch, the copied files, the setup
-step and the status, also after a stop and a start. It binds no token and refuses to run when sbx holds a global github secret. `KEEP=1` keeps the sandboxes and the hub.
+step and the status, also after a stop and a start. It binds no token and refuses to run when sbx holds a global
+github secret. `KEEP=1` keeps the sandboxes and the hub.
 
 The SSH check needs a GitLab project that the SSH agent of the instance can read:
 
@@ -139,4 +140,5 @@ bash tests/ssh.sh git@gitlab.com:<group>/<repo>.git
 
 It creates `check-repos-ssh` with that project (`scratch`) and a project that does not exist (`ghost`). It asserts that
 `scratch` is cloned on the task branch, that the status is `failed` with a `ghost: clone: ...` line only, and the same
-after a stop and a start.
+after a stop and a start. The project of the check holds `sbx-kit-gitlab` too, so the check proves the SSH clone with
+that kit only.
