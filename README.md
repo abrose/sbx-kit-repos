@@ -46,10 +46,10 @@ args:
   repos: {default: ""}
 kits:
   - docker.io/docker/sbx-kit-claude:latest
-  - source: git+https://github.com/abrose/sbx-kit-repos.git#ref=<sha>
+  - source: git+https://github.com/abrose/sbx-kit-repos.git   # newest commit of main; add #ref=<sha> to keep one
     args:
       map: "<repo>=https://github.com/<owner>/<repo>.git,<repo2>=https://github.com/<owner>/<repo2>.git"
-  - source: git+https://github.com/abrose/sbx-kit-github.git#ref=<sha>
+  - source: git+https://github.com/abrose/sbx-kit-github.git
     args: {owner: <owner>}
 workspace:
   path: <hub>
