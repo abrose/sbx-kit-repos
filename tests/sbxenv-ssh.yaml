@@ -1,12 +1,12 @@
 schemaVersion: "1"
-agent: sbx-kit-claude
+agent: claude
 args:
   task: {default: check}
   branch: {default: sbx/check}
   base: {default: ""}
   repos: {default: ""}                  # the check passes it with --env-arg
 kits:
-  - docker.io/docker/sbx-kit-claude:latest
+  - docker.io/sbx/claude:latest
   - source: ../../sbx-kit-gitlab         # the local kit: the SSH host keys and port 22
     args:
       host: gitlab.com
@@ -20,7 +20,7 @@ kits:
     args:
       map: ""                            # the check passes the SSH URLs with --kit-arg map=...
 sandboxOptions:
-  template: sbx-stack-base:0             # the base image, loaded by build.sh in sbx-stack-base
+  template: sbx-stack-base:1            # the base image, loaded by build.sh in sbx-stack-base
   pullPolicy: never
   skills: "off"
 workspace:

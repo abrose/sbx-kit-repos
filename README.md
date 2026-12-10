@@ -38,14 +38,14 @@ spans more than one repo.
 
 ```yaml
 schemaVersion: "1"
-agent: sbx-kit-claude
+agent: claude
 args:
   task: {default: ""}
   branch: {default: ""}
   base: {default: ""}
   repos: {default: ""}
 kits:
-  - docker.io/docker/sbx-kit-claude:latest
+  - docker.io/sbx/claude:latest
   - source: git+https://github.com/abrose/sbx-kit-repos.git   # newest commit of main; add #ref=<sha> to keep one
     args:
       map: "<repo>=https://github.com/<owner>/<repo>.git,<repo2>=https://github.com/<owner>/<repo2>.git"
